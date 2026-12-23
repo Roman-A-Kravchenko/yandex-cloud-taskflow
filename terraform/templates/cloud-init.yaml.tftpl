@@ -1,5 +1,28 @@
 #cloud-config
 write_files:
+  - path: /usr/local/bin/taskflow-sample
+    permissions: '0700'
+    encoding: b64
+    content: ${sampler}
+  - path: /etc/systemd/system/taskflow-sample.service
+    permissions: '0644'
+    content: |
+      [Unit]
+      After=network-online.target
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/bin/taskflow-sample
+      TimeoutStartSec=25
+      NoNewPrivileges=yes
+  - path: /etc/systemd/system/taskflow-sample.timer
+    permissions: '0644'
+    content: |
+      [Timer]
+      OnBootSec=45s
+      OnUnitActiveSec=60s
+      AccuracySec=5s
+      [Install]
+      WantedBy=timers.target
   - path: /etc/taskflow.json
     permissions: '0600'
     encoding: b64
@@ -38,4 +61,5 @@ write_files:
       RestartSec=10
 runcmd:
   - [systemctl, daemon-reload]
+  - [systemctl, enable, --now, taskflow-sample.timer]
   - [systemctl, enable, --now, --no-block, taskflow-setup.service]

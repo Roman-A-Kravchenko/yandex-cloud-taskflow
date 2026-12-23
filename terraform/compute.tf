@@ -11,6 +11,7 @@ resource "yandex_compute_instance_group" "app" {
   service_account_id = yandex_iam_service_account.this["ig"].id
 
   instance_template {
+    name               = "${var.prefix}-vm-{instance.index}"
     platform_id        = "standard-v3"
     service_account_id = yandex_iam_service_account.this["backend"].id
     resources {
@@ -35,7 +36,10 @@ resource "yandex_compute_instance_group" "app" {
     metadata = {
       user-data = templatefile("${path.module}/templates/cloud-init.yaml.tftpl", {
         launcher = filebase64("${path.module}/templates/launch.py")
+        sampler  = filebase64("${path.module}/../monitoring/probe.py")
         config = base64encode(jsonencode({
+          folder     = var.folder_id
+          deployment = var.prefix
           image      = "${local.repo}@${var.image_digest}"
           host       = one(yandex_mdb_postgresql_cluster.db[0].host).fqdn
           database   = yandex_lockbox_secret.database.id
@@ -73,6 +77,7 @@ resource "yandex_compute_instance_group" "app" {
 
   depends_on = [
     yandex_vpc_security_group_rule.this,
+    yandex_resourcemanager_folder_iam_member.observe,
     yandex_iam_service_account_iam_member.attach_backend,
     yandex_resourcemanager_folder_iam_member.this,
     yandex_cloudregistry_registry_iam_member.pull,

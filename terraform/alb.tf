@@ -28,10 +28,34 @@ resource "yandex_alb_http_router" "router" {
   name  = "${var.prefix}-router"
 }
 
+variable "enable_alert_test" {
+  description = "Temporarily serve an isolated HTTP 503 at /_taskflow_test_503 for an alert drill."
+  type        = bool
+  default     = false
+}
+
 resource "yandex_alb_virtual_host" "site" {
   count          = local.instances
   name           = "${var.prefix}-site"
   http_router_id = yandex_alb_http_router.router[0].id
+
+  dynamic "route" {
+    for_each = var.enable_alert_test ? [1] : []
+    content {
+      name = "alert-test"
+      http_route {
+        http_match {
+          path {
+            exact = "/_taskflow_test_503"
+          }
+        }
+        direct_response_action {
+          status = 503
+          body   = "TaskFlow alert drill"
+        }
+      }
+    }
+  }
 
   dynamic "route" {
     for_each = [{ name = "api", prefix = "/api/" }, { name = "web", prefix = "/" }]
@@ -87,7 +111,7 @@ resource "yandex_alb_load_balancer" "public" {
 }
 
 output "application_url" {
-  value = local.enabled ? "http://${yandex_alb_load_balancer.public[0].listener[0].endpoint[0].address[0].external_ipv4_address[0].address}" : null
+  value = local.enabled ? "http://${local.alb_ip}" : null
 }
 
 output "alb_id" {

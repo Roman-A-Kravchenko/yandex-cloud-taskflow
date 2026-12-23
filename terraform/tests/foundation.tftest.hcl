@@ -90,4 +90,31 @@ run "release" {
     )
     error_message = "Check queue wiring, secret handling and bucket visibility."
   }
+  assert {
+    condition = (
+      length(yandex_monitoring_dashboard.main[0].widgets) == 16 &&
+      length(output.monium_alerts) == 7 &&
+      strcontains(output.monium_alerts.errors.query, "__application-load-balancer__") &&
+      strcontains(output.monium_alerts.up.query, "service=\"custom\"") &&
+      strcontains(output.monium_alerts.function.query, yandex_function.writer[0].id) &&
+      one(yandex_function_trigger.minute[0].timer).cron_expression == "* * * * ? *" &&
+      length(yandex_alb_virtual_host.site[0].route) == 2
+    )
+    error_message = "Verify dashboard, alert selectors, timer and default route isolation."
+  }
+}
+
+run "alert_drill" {
+  command = apply
+  variables {
+    image_digest      = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    enable_alert_test = true
+  }
+  assert {
+    condition = (
+      length(yandex_alb_virtual_host.site[0].route) == 3 &&
+      one(one(yandex_alb_virtual_host.site[0].route[0].http_route).direct_response_action).status == 503
+    )
+    error_message = "The isolated 503 route must precede the normal routes during the drill."
+  }
 }

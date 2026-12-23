@@ -9,3 +9,10 @@ with ZipFile(output, "w") as archive:
         info.external_attr = 0o100644 << 16
         archive.writestr(info, (root / "history_writer" / name).read_bytes(), ZIP_DEFLATED)
 print(output)
+
+output = root / "probe.zip"
+with ZipFile(output, "w") as archive:
+    info = ZipInfo("probe.py")
+    info.external_attr = 0o100644 << 16
+    archive.writestr(info, (root / "monitoring" / "probe.py").read_bytes(), ZIP_DEFLATED)
+print(output)

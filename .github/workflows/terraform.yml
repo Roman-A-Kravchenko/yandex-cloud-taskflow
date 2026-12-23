@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "terraform/**"
+      - "monitoring/**"
+      - "scripts/package_function.py"
+      - "scripts/test_alert.py"
       - "scripts/validate_infra.sh"
       - ".github/workflows/terraform.yml"
   workflow_dispatch:
@@ -30,6 +33,7 @@ jobs:
         run: |
           bash -n scripts/deploy.sh
           python3 scripts/test_launch.py
+          python3 -m unittest discover -s monitoring -p 'test_*.py' -v
       - name: Check provider checksums for deployment platforms
         working-directory: terraform
         run: |
