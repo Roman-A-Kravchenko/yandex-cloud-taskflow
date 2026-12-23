@@ -2,3 +2,4 @@
 cloud_id  = "your-cloud-id"
 folder_id = "your-folder-id"
 prefix    = "taskflow"
+# scripts/deploy.sh supplies image_digest. Do not store db_password here.

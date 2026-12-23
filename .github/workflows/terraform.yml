@@ -26,6 +26,10 @@ jobs:
           terraform_wrapper: false
       - name: Validate and run mock tests
         run: bash scripts/validate_infra.sh
+      - name: Check VM startup and deployment helpers
+        run: |
+          bash -n scripts/deploy.sh
+          python3 scripts/test_launch.py
       - name: Check provider checksums for deployment platforms
         working-directory: terraform
         run: |

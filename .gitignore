@@ -17,6 +17,7 @@ tfplan
 !terraform.tfvars.example
 *.auto.tfvars.json
 *.tfbackend
+.taskflow-release*
 *.log
 override.tf
 override.tf.json

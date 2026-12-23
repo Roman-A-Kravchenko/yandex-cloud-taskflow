@@ -1,4 +1,5 @@
-"""Creates, updates and removes a dedicated task on the local demo stack."""
+"""Exercise a dedicated task on the local demo or an explicitly selected ALB."""
+import os
 import json
 import time
 from urllib.request import Request, urlopen
@@ -7,7 +8,8 @@ from uuid import uuid4
 
 
 def call(path, method="GET", body=None):
-    req = Request("http://127.0.0.1:8080/api/" + path,
+    base = os.environ.get("TASKFLOW_URL", "http://127.0.0.1:8080").rstrip("/")
+    req = Request(base + "/api/" + path,
                   data=json.dumps(body).encode() if body else None, method=method,
                   headers={"Content-Type": "application/json"})
     with urlopen(req, timeout=15) as result:

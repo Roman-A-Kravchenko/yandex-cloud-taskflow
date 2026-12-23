@@ -54,10 +54,12 @@ def setup(config, token):
 
 def start(role, config, token):
     password = quote(secret(config["database"], token)["password"], safe="")
-    values = secret(config[role], token)
+    auth = secret(config[role], token)
+    values = {k: auth[k] for k in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY")}
     values["DATABASE_URL"] = ("postgresql+psycopg://taskflow:" + password + "@" + config["host"]
                               + ":6432/taskflow?sslmode=verify-full&sslrootcert=/run/root.crt")
     values["INSTANCE_ID"] = metadata("id")
+    values["APP_VERSION"] = config["image"].split("@")[-1]
     if role == "api":
         values.update(HISTORY_BUCKET=config["bucket"], STATIC_BASE_URL=config["static_url"])
     else:
