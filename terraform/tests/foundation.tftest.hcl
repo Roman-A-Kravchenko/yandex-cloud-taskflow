@@ -4,6 +4,7 @@ variables {
   cloud_id     = "aaaaaaaaaaaaaaaaaaaa"
   folder_id    = "bbbbbbbbbbbbbbbbbbbb"
   image_digest = "bootstrap"
+  db_password  = "only-used-by-the-mock"
 }
 
 run "topology" {
@@ -67,7 +68,6 @@ run "release" {
 
   variables {
     image_digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    db_password  = "only-used-by-the-mock"
   }
 
   assert {

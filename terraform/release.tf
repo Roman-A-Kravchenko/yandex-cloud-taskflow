@@ -13,7 +13,7 @@ variable "db_password" {
   type        = string
   ephemeral   = true
   sensitive   = true
-  default     = null
+  default     = ""
   description = "Read from the database Lockbox secret by the deployment wrapper."
   validation {
     condition     = var.image_digest == "bootstrap" || try(length(var.db_password) >= 16, false)
