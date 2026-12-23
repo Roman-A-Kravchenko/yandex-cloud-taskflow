@@ -26,3 +26,9 @@ jobs:
           terraform_wrapper: false
       - name: Validate and run mock tests
         run: bash scripts/validate_infra.sh
+      - name: Check provider checksums for deployment platforms
+        working-directory: terraform
+        run: |
+          terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=windows_amd64
+          cat .terraform.lock.hcl
+          git diff --exit-code -- .terraform.lock.hcl

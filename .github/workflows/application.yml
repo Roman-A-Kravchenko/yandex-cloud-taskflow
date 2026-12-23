@@ -1,0 +1,40 @@
+name: Application checks
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "terraform/**"
+      - "docs/**"
+      - "*.md"
+      - "scripts/validate_infra.sh"
+      - ".github/workflows/terraform.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Start isolated Compose services
+        run: |
+          python3 scripts/init_env.py
+          docker compose up --wait --wait-timeout 120 -d --build
+      - name: Run tests against PostgreSQL
+        run: docker compose exec -T api python -m unittest discover -s tests -v
+      - name: Exercise local queue and object history
+        run: python3 scripts/check_history.py
+      - name: Check stack on error
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail 60 worker api emulator
+      - name: Stop temporary stack
+        if: always()
+        run: docker compose down -v
