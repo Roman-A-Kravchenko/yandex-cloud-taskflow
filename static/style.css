@@ -67,3 +67,10 @@ footer{justify-content:flex-end}
  .pages{flex-wrap:wrap}
 }
 @media(max-width:360px){article{display:flex;flex-direction:column;align-items:stretch}}
+.timeline{padding:3px 7px;border:0;color:var(--green);font-size:13px;text-decoration:underline}
+#history{width:min(580px,95%);max-height:88dvh}
+#historyState{margin:12px 0;color:var(--muted);font-size:14px}
+#events section{border-top:1px solid var(--line);padding:16px 0;overflow-wrap:anywhere}
+#events p{white-space:pre-wrap;margin:5px 0;font-size:14px}
+#history footer{flex-wrap:wrap;gap:6px}
+@media(max-width:580px){.tools{flex-wrap:wrap}.search{width:100%}#history{padding:15px}#history h2{font-size:19px}}

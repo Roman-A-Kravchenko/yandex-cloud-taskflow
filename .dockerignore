@@ -14,5 +14,8 @@
 !alembic.ini
 !requirements.txt
 !wsgi.py
+!worker.py
+!history_writer/
+!history_writer/*.py
 !tests/
 !tests/*.py

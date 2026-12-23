@@ -12,6 +12,7 @@ from werkzeug.exceptions import HTTPException, NotFound
 
 from app.domain import validate, pagination, Invalid, STATUSES
 from app.models import Task, Event, utcnow, engine
+from app.history import register
 
 
 def create_app():
@@ -23,6 +24,7 @@ def create_app():
         return render_template("index.html", assets=assets or "/static")
     app.config["MAX_CONTENT_LENGTH"] = 65536
     sessions = sessionmaker(engine())
+    register(app, sessions)
     instance = os.getenv("INSTANCE_ID", socket.gethostname())
 
     @app.before_request
@@ -62,7 +64,7 @@ def create_app():
 
     @app.get("/api/version")
     def version():
-        return {"version": os.getenv("APP_VERSION", "0.2.0"), "instance": instance}
+        return {"version": os.getenv("APP_VERSION", "0.3.0"), "instance": instance}
 
     @app.get("/api/tasks")
     def tasks():

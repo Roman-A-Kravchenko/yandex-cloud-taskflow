@@ -1,4 +1,26 @@
+x-local: &local
+  DATABASE_URL: postgresql+psycopg://taskflow:${POSTGRES_PASSWORD}@db:5432/taskflow
+  TASKFLOW_EMULATOR: "1"
+  HISTORY_BUCKET: taskflow-history-local
+  AWS_ACCESS_KEY_ID: testing
+  AWS_SECRET_ACCESS_KEY: testing
 services:
+  emulator:
+    build:
+      context: .
+      target: emulator
+    environment:
+      S3_IGNORE_SUBDOMAIN_BUCKETNAME: "true"
+  worker:
+    build: .
+    environment: *local
+    command: ["python", "worker.py"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      emulator:
+        condition: service_started
   db:
     image: postgres:16-alpine
     environment:
@@ -15,7 +37,7 @@ services:
   api:
     build: .
     environment:
-      DATABASE_URL: postgresql+psycopg://taskflow:${POSTGRES_PASSWORD}@db:5432/taskflow
+      <<: *local
       STATIC_BASE_URL: ${STATIC_BASE_URL:-}
     depends_on:
       db:

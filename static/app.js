@@ -71,6 +71,7 @@ function render(task) {
     } finally { select.disabled = false; }
   };
   row.querySelector(".edit").onclick = () => openEditor(task);
+  row.querySelector(".timeline").onclick = () => openHistory(task);
   row.querySelector(".trash").onclick = () => {
     current = task;
     $("#subject").textContent = task.title;
@@ -170,3 +171,66 @@ $("#query").oninput = () => {
   timer = setTimeout(refresh, 300);
 };
 refresh();
+
+const journal = $("#history");
+let historyPage, historyPath, historyPoll, historySequence = 0;
+const labels = {created:"Создана", updated:"Изменена", deleted:"Удалена"};
+const fields = {title:"Название", description:"Описание", status:"Статус", due_date:"Срок"};
+function renderEvent(item) {
+  const box = document.createElement("section");
+  const {before, after} = item.payload;
+  const title = document.createElement("h3");
+  title.textContent = labels[item.action] + " · " + (after || before).title;
+  const stamp = document.createElement("time");
+  stamp.textContent = displayDate(item.created_at);
+  box.append(title, stamp);
+  const statuses = {new:"Новая", in_progress:"В работе", done:"Выполнена"};
+  for (const [field, label] of Object.entries(fields)) {
+    if (before && after && before[field] === after[field]) continue;
+    const value = task => field === "status" ? statuses[task[field]] : task[field] || "—";
+    const line = document.createElement("p");
+    line.textContent = label + ": " + [before, after].filter(Boolean).map(value).join(" → ");
+    box.append(line);
+  }
+  return box;
+}
+
+async function loadHistory(attempt = 0) {
+  clearTimeout(historyPoll);
+  const seq = ++historySequence;
+  const state = $("#historyState");
+  if (!attempt) {
+    $("#events").replaceChildren();
+    state.textContent = "Загрузка…";
+  }
+  $("#historyBack").disabled = $("#historyNext").disabled = true;
+  try {
+    const data = await api(historyPath + "?per_page=5&page=" + historyPage);
+    if (!journal.open || seq !== historySequence) return;
+    $("#events").replaceChildren(...data.items.map(renderEvent));
+    state.textContent = data.total ? "Страница " + historyPage + " из " + Math.ceil(data.total/5)
+      : "Изменений пока нет";
+    if (data.pending) {
+      state.textContent += " · Ожидают записи: " + data.pending;
+      if (attempt < 5) historyPoll = setTimeout(() => loadHistory(attempt + 1), 2500);
+      else state.textContent += ". Обновите позже.";
+    }
+    $("#historyBack").disabled = historyPage === 1;
+    $("#historyNext").disabled = historyPage * 5 >= data.total;
+  } catch (error) {
+    if (seq === historySequence) state.textContent = error.message;
+  }
+}
+function openHistory(task) {
+  historyPage = 1;
+  historyPath = task ? "tasks/" + task.id + "/history" : "history";
+  $("#historyTitle").textContent = task ? "История задачи" : "Все изменения";
+  journal.showModal();
+  loadHistory();
+}
+journal.onclose = () => { historySequence++; clearTimeout(historyPoll); };
+$("#allHistory").onclick = () => openHistory();
+$("#historyBack").onclick = () => { historyPage--; loadHistory(); };
+$("#historyNext").onclick = () => { historyPage++; loadHistory(); };
+$("#historyReload").onclick = () => loadHistory();
+$("#closeHistory").onclick = () => journal.close();

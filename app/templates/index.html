@@ -19,7 +19,7 @@
 <button data-filter="done" aria-pressed="false">Выполнены<b>—</b></button>
 </section>
 <div class="bar tools"><label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="query" placeholder="Поиск по названию" aria-label="Поиск по названию"></label>
-<button id="reload">Обновить</button></div>
+<div class="actions"><button id="allHistory">История</button><button id="reload">Обновить</button></div></div>
 <p id="notice" role="status"></p>
 <section id="rows" aria-label="Задачи"></section>
 <div class="bar pages"><span id="count"></span><div><button id="prev">Назад</button> <button id="next">Далее</button></div></div>
@@ -40,8 +40,13 @@
 <h2 id="removeTitle">Удалить задачу?</h2><p id="subject"></p><p role="alert"></p>
 <footer><button type="button" class="cancel">Отмена</button><button class="danger">Удалить</button></footer>
 </form></dialog>
+<dialog id="history" aria-labelledby="historyTitle">
+<div class="bar"><h2 id="historyTitle">История</h2><button id="closeHistory">Закрыть</button></div>
+<p id="historyState" role="status"></p><section id="events"></section>
+<footer><button id="historyBack">Назад</button><button id="historyReload">Обновить</button><button id="historyNext">Далее</button></footer>
+</dialog>
 <template id="row"><article>
-<div class="body"><h3></h3><p></p><time></time></div>
+<div class="body"><h3></h3><p></p><time></time> <button class="timeline">История</button></div>
 <select aria-label="Статус"></select>
 <div class="actions"><button class="edit">Изменить</button><button class="trash" aria-label="Удалить" title="Удалить"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button></div>
 </article></template>
