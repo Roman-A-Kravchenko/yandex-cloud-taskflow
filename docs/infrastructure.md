@@ -1,6 +1,4 @@
-# TaskFlow · базовая инфраструктура
-
-Все ресурсы принадлежат одному корневому модулю в `terraform/`. Эта часть создаёт сеть, учётные записи и секреты. ВМ, ALB, PostgreSQL, очередь и бакеты добавляются на следующем этапе. Пока публичного URL нет. Платные ресурсы не нужны для теста с подменённым провайдером.
+# Развёртывание TaskFlow в Yandex Cloud
 
 ## Локальная проверка
 
@@ -10,7 +8,7 @@
 bash scripts/validate_infra.sh
 ```
 
-Сценарий проверяет форматирование, устанавливает провайдер, выполняет validate и два теста. В тесте topology команда apply работает только с mock_provider и временным состоянием. Тест invalid_name должен отклонить недопустимое имя. Для init нужен интернет. Если Terraform Registry недоступен, включите [зеркало Yandex Cloud](https://yandex.cloud/ru/docs/terraform/quickstart) только для текущего терминала и повторите проверку.
+Сценарий проверяет форматирование, устанавливает провайдер, выполняет validate и три теста. В тестах topology и release команда apply работает только с mock_provider и временным состоянием. Тест invalid_name должен отклонить недопустимое имя. Для init нужен интернет. Если Terraform Registry недоступен, включите [зеркало Yandex Cloud](https://yandex.cloud/ru/docs/terraform/quickstart) только для текущего терминала и повторите проверку.
 
 ```bash
 export TF_CLI_CONFIG_FILE="$PWD/terraform/mirror.tfrc"
@@ -23,46 +21,6 @@ bash scripts/validate_infra.sh
 terraform providers lock -net-mirror=https://terraform-mirror.yandexcloud.net/ -platform=linux_amd64 -platform=darwin_arm64 -platform=windows_amd64 yandex-cloud/yandex
 ```
 
-## Реальный план
-
-Создайте отдельный учебный каталог с подключённым биллингом. Используйте [YC CLI](https://yandex.cloud/ru/docs/cli/quickstart) с профилем, который может создавать сеть и группы безопасности, сервисные аккаунты, статические ключи и секреты, записывать версии Lockbox и изменять привязки IAM в этом каталоге. Владелец каталога выдаёт эти полномочия до первого запуска. Не используйте для развёртывания учётную запись приложения. Не запускайте с отладочной трассировкой shell.
-
-```bash
-yc init
-yc resource-manager cloud list
-yc resource-manager folder list
-yc config get cloud-id
-yc config get folder-id
-```
-
-Убедитесь, что выбран именно учебный каталог. Значения можно передать через переменные окружения, как ниже, либо скопировать terraform.tfvars.example в terraform.tfvars и заменить оба ID. Файл tfvars имеет приоритет над TF_VAR. Не помещайте туда токены. Параметр prefix по умолчанию равен taskflow, для нескольких стендов нужны разные имена и независимые состояния.
-
-```bash
-cd terraform
-umask 077
-export YC_TOKEN="$(yc iam create-token)"
-export TF_VAR_cloud_id="$(yc config get cloud-id)"
-export TF_VAR_folder_id="$(yc config get folder-id)"
-terraform init -input=false
-terraform validate
-terraform plan -input=false -out=foundation.tfplan
-```
-
-Проверьте каталог и перечень изменений. При чистом состоянии ожидаются 44 создаваемых ресурса, без обновлений и удалений. Следующие команды уже создают облачные ресурсы и могут повлечь расходы.
-
-```bash
-terraform apply foundation.tfplan
-terraform output
-yc vpc subnet list --folder-id "$TF_VAR_folder_id"
-yc vpc security-group list --folder-id "$TF_VAR_folder_id"
-yc vpc route-table list --folder-id "$TF_VAR_folder_id"
-yc iam service-account list --folder-id "$TF_VAR_folder_id"
-yc lockbox secret list --folder-id "$TF_VAR_folder_id"
-terraform plan -input=false -detailed-exitcode
-```
-
-Повторный план без расхождений возвращает код 0. Код 2 означает изменения, код 1 означает ошибку. Если истёк IAM-токен, повторите экспорт YC_TOKEN. При работе с существующими ресурсами сохраняйте исходный state и каталог. Не применяйте план другого окружения.
-
 ## Сеть
 
 | Подсети | Зоны | CIDR | Маршрут через NAT |
@@ -71,38 +29,101 @@ terraform plan -input=false -detailed-exitcode
 | app-a, app-b | ru-central1-a, ru-central1-b | 10.10.11.0/24, 10.10.12.0/24 | Да |
 | db-a | ru-central1-a | 10.10.21.0/24 | Нет |
 
-Планируемый путь запроса — HTTP 80 на ALB, TCP 8080 на Flask и TLS 6432 на PostgreSQL. Вход на TCP 30080 разрешён только источнику loadbalancer_healthchecks. Проверка /health идёт от ALB на тот же порт 8080, что и запросы. Для backend разрешены DNS к адресам .2 обеих подсетей приложения, HTTP только к metadata 169.254.169.254, HTTPS наружу и NTP по UDP 123. Правила 443 и 123 ограничивают порт, но разрешают любой IPv4-адрес. Образы и пакеты нужно загружать по HTTPS. SSH не открыт.
+Путь запроса — HTTP 80 на ALB, TCP 8080 на Flask и TLS 6432 на PostgreSQL. Вход на TCP 30080 разрешён только источнику loadbalancer_healthchecks. Проверка /health идёт от ALB на тот же порт 8080, что и запросы. Для backend разрешены DNS к адресам .2 обеих подсетей приложения, HTTP только к metadata 169.254.169.254, HTTPS наружу и NTP по UDP 123. Правила 443 и 123 ограничивают порт, но разрешают любой IPv4-адрес. Образы и пакеты нужно загружать по HTTPS. SSH не открыт.
 
-При подключении будущих ресурсов явно указывайте только их группы безопасности. Не добавляйте группу по умолчанию. Отсутствие публичного IP задаётся в конфигурации ВМ и кластера, само по себе наличие приватной подсети этого не гарантирует.
+ВМ и хост PostgreSQL не получают публичных IP. Вернуть доступ к истории удалённой задачи можно через API по идентификатору, пока сохраняются индекс outbox и объекты.
 
-## Кто имеет доступ
 
-| Аккаунт | Права этой части | Назначение |
-|---|---|---|
-| ig | compute.editor и alb.editor в каталоге, iam.serviceAccounts.user на backend | Управление группой ВМ и целями ALB |
-| backend | lockbox.payloadViewer на database, reader и publisher | Получение параметров приложения и worker |
-| reader | Отдельный ключ в Lockbox | Чтение приватной истории после создания бакета |
-| publisher | ymq.writer в каталоге | Отправка событий |
-| trigger | ymq.reader в каталоге | Получение сообщений |
-| function | lockbox.payloadViewer только на function | Ключ записи истории |
+## Подготовка каталога
 
-Роли уровня каталога распространяются и на другие его ресурсы. Используйте изолированный каталог. Права чтения образа, вызова функции и доступа к конкретному бакету добавляются вместе с соответствующими ресурсами. Контейнеры API и worker будут запускаться на одной ВМ, поэтому её аккаунт является общей границей доверия.
+Используйте Bash, Python 3.12, Git, [YC CLI](https://yandex.cloud/ru/docs/cli/quickstart), Docker с Buildx и Terraform 1.11.4. Для Windows используйте WSL2. Запускайте команды в корне клона. Нужен изолированный каталог с биллингом. Создание ресурсов и хранение данных тарифицируются. Публичный HTTP-стенд без авторизации предназначен только для учебных данных.
 
-## Защита состояния
-
-Пароль генерирует Lockbox. Ключи reader, publisher и function направляются в отдельные секреты через [output_to_lockbox](https://github.com/yandex-cloud/terraform-provider-yandex/blob/v0.270.0/docs/resources/iam_service_account_static_access_key.md). Приложение получает только ключ reader, worker получает publisher, функция получает function. В этой части Terraform не читает содержимое секретов. В state остаются идентификаторы ресурсов, версии ключей, названия полей, подсети и назначения ролей. Если в будущем прочитать payload обычным data source или передать пароль через обычный аргумент password, значение может попасть в state и сохранённый план. Флаг sensitive только скрывает вывод.
-
-Держите локальный state, его резервные копии и планы на зашифрованном диске с доступом только владельцу. Для командной работы используйте отдельное приватное хранилище с шифрованием, версионированием, ограниченным IAM и блокировкой конкурентных записей. Не храните состояние в бакете статики или внутри удаляемого стенда. Удалите сохранённые планы после применения. Не публикуйте terraform show -json, дампы окружения и отладочные логи.
-
-## Удаление
-
-Выполняйте из того же каталога terraform с теми же переменными, доступами и состоянием. Проверьте перечень перед подтверждением. Удаление уничтожает также созданные ключи и секреты.
+1. В консоли Yandex Cloud выберите облако, создайте отдельный каталог. Проверьте квоты на ALB в двух зонах, NAT, внешние адреса, Managed PostgreSQL и ВМ с учётом одной дополнительной ВМ при обновлении.
+2. Выполните `yc init`, войдите под учётной записью оператора и выберите этот каталог. Оператор должен иметь права управления всеми сервисами проекта, назначения ролей, создания сервисных аккаунтов и ключей, чтения пароля Lockbox, загрузки Docker-образов и управления бакетами. Для учебного каталога допустим администратор каталога на время развёртывания. Не назначайте эти права приложению.
+3. Для Terraform создайте отдельный сервисный аккаунт оператора очередей в этом же каталоге, выдайте ему `ymq.admin`. Создайте [статический ключ](https://yandex.cloud/ru/docs/iam/operations/sa/create-access-key) и сохраните обе части в отдельном секрете Lockbox с полями `access_key` и `secret_key`. Для защиты от случайного удаления создавайте этот секрет вне управляемых Terraform ресурсов. Сохраните его ID. Не используйте ключи приложения или другого каталога.
 
 ```bash
-terraform plan -destroy
-terraform destroy
-terraform state list
-unset YC_TOKEN TF_VAR_cloud_id TF_VAR_folder_id
+umask 077
+export TF_VAR_cloud_id="$(yc config get cloud-id)"
+export TF_VAR_folder_id="$(yc config get folder-id)"
+export YC_TOKEN="$(yc iam create-token)"
+printf 'Cloud %s, folder %s\n' "$TF_VAR_cloud_id" "$TF_VAR_folder_id"
+read -r -p 'ID секрета оператора очередей: ' YMQ_SECRET_ID
+export YC_MESSAGE_QUEUE_ACCESS_KEY="$(yc lockbox payload get --id "$YMQ_SECRET_ID" --key access_key)"
+export YC_MESSAGE_QUEUE_SECRET_KEY="$(yc lockbox payload get --id "$YMQ_SECRET_ID" --key secret_key)"
 ```
 
-После успешного удаления список ресурсов состояния пуст.
+Команды не должны выполняться с `set -x`. Повторяйте экспорт токена при истечении срока действия. Для собственного префикса скопируйте terraform/terraform.tfvars.example в terraform/terraform.tfvars, замените ID и prefix. Скрипт явно передаёт ID из окружения с приоритетом над файлом. Не меняйте каталог или prefix в рамках одного состояния.
+
+## Шаг 1. Подготовка и публикация
+
+```bash
+bash scripts/deploy.sh plan-bootstrap
+bash scripts/deploy.sh bootstrap
+bash scripts/deploy.sh publish
+```
+
+Проверьте план до подтверждения apply. Bootstrap создаёт VPC, NAT, группы безопасности, сервисные аккаунты, секреты, два бакета и [Cloud Registry](https://yandex.cloud/ru/docs/cloud-registry/quickstart/docker). Уникальность бакетов обеспечивается ID сети. Публикуются только style.css, app.js, logo.svg с явными MIME-типами. Публичное чтение и листинг истории отключены.
+
+Publish собирает linux/amd64, отправляет образ в реестр проекта, проверяет манифест по digest и сохраняет ссылку в terraform/.taskflow-release. Сохраните этот файл вместе с состоянием. Ссылка не содержит паролей. Используйте `publish` также для обновлений. Если исходный Docker-контекст использует специальный Buildx builder, убедитесь, что для изолированной конфигурации Docker доступна сборка linux/amd64.
+
+## Шаг 2. Запуск приложения
+
+```bash
+bash scripts/deploy.sh plan
+bash scripts/deploy.sh apply
+bash scripts/deploy.sh check
+terraform -chdir=terraform output -raw application_url
+```
+
+Скрипт собирает ZIP из двух файлов, получает пароль из Lockbox и передаёт его во временную переменную db_password для write-only аргумента password_wo. Проверяйте список изменений каждого apply. Не используйте image_digest=bootstrap для обновления работающего стенда. Это исключит ресурсы приложения из конфигурации и запланирует удаление БД.
+
+* PostgreSQL 16 использует один хост c3-c2-m4 с 16 ГБ SSD. Отказ хоста БД временно нарушит работу обоих экземпляров API.
+* В группе две ВМ standard-v3 с Ubuntu 24.04, 2 vCPU с гарантией 20%, 2 ГБ RAM и диском 20 ГБ HDD. Cloud-init настраивает systemd. Установщик использует HTTPS, получает IAM-токен из metadata и загружает образ по digest. API при старте применяет Alembic с блокировкой PostgreSQL. Внешних IP у ВМ нет.
+* Маршруты /api/ и / ведут на Flask. Проверка /health выполняется каждые 5 секунд. CSS, JS и SVG браузер загружает напрямую через HTTPS из Object Storage.
+* Триггер передаёт функции Python 3.12 по одному событию. Таймаут функции 30 секунд, таймаут видимости 90 секунд, maxReceiveCount равен 5. Недоставленные сообщения переходят в DLQ со сроком хранения 14 суток.
+
+## Проверка после запуска
+
+```bash
+URL=$(terraform -chdir=terraform output -raw application_url)
+yc compute instance-group list-instances "$(terraform -chdir=terraform output -raw instance_group_id)"
+for i in {1..20}; do curl -fsS "$URL/api/version"; done
+TASKFLOW_URL="$URL" python3 scripts/check_history.py
+terraform -chdir=terraform output bucket_names
+bash scripts/deploy.sh plan
+```
+
+В списке ожидаются две ВМ в разных зонах. Проверьте в консоли ALB целевую группу и два здоровых адреса. Повторные запросы позволяют увидеть идентификаторы экземпляров, распределение между ними не обязано быть равномерным. Скрипт создаёт, меняет и удаляет свою задачу, затем ожидает PASS и три события. Проверьте также Network в браузере, JSON в приватном бакете и журнал вызовов функции. При ошибке 503 проверьте здоровье бэкендов, доступ к БД и настройки секретов. Если в истории pending, проверьте очередь, DLQ и функцию. При проверке AWS-совместимых API различайте ключ оператора и три независимых ключа рабочих процессов.
+
+## Права и состояние
+
+| Аккаунт | Назначение |
+|---|---|
+| ig | compute.editor и alb.editor в каталоге, iam.serviceAccounts.user на backend |
+| backend | Чтение образов своего реестра, секретов базы, reader и publisher |
+| reader | storage.viewer на приватном бакете |
+| publisher | ymq.writer в каталоге |
+| trigger | ymq.reader и functions.functionInvoker для функции |
+| function | storage.uploader на бакете истории и доступ к собственному секрету |
+
+Lockbox генерирует пароль БД и принимает ключи через [output_to_lockbox](https://github.com/yandex-cloud/terraform-provider-yandex/blob/v0.270.0/docs/resources/iam_service_account_static_access_key.md). В cloud-init находятся ID секретов и параметры подключения. На хосте файлы API и worker хранятся отдельно в закрытом каталоге /run/taskflow и монтируются только для чтения. Контейнеры разделяют одну ВМ и её сервисный аккаунт. Для ротации пароля согласуйте новую версию секрета с увеличением password_wo_version и перезапуском процессов. Простая замена секрета не меняет пароль в БД.
+
+Terraform сохраняет идентификаторы и версии ресурсов, конфигурацию сети, привязки IAM, адрес БД, метаданные ВМ и ссылку на образ. Аргумент password_wo и временная переменная предназначены для исключения пароля из state и планов. Не считайте состояние публичным. Храните его на зашифрованном диске с доступом владельца, делайте защищённые резервные копии. Для командной работы используйте отдельное приватное хранилище с блокировкой, шифрованием и версиями. Не публикуйте state, tfvars, планы, вывод env, подробные логи провайдера и содержимое Lockbox.
+
+## Удаление стенда
+
+Сначала сохраните нужные данные. У обоих бакетов включён force_destroy. Подтверждение уничтожит объекты истории, базу, очереди, секреты и управляемые ресурсы стенда. Используйте исходные состояние, .taskflow-release и окружение оператора.
+
+```bash
+bash scripts/deploy.sh destroy
+terraform -chdir=terraform state list
+```
+
+Скрипт запускает terraform destroy со стандартным подтверждением. Если удаление реестра блокируют оставшиеся артефакты, откройте только реестр этого проекта и [удалите его артефакты](https://yandex.cloud/ru/docs/cloud-registry/operations/artifacts/delete). Если после частичного удаления уже нет секрета БД и остался только реестр, проверьте `terraform -chdir=terraform state list` и завершите удаление командой `terraform -chdir=terraform destroy -var=image_digest=bootstrap`. Не используйте для этой операции apply.
+
+Проверьте пустой state и отсутствие платных ресурсов в консоли. После завершения удалите созданные вручную ключ, секрет и аккаунт оператора очередей, если они больше не нужны.
+
+```bash
+unset YC_TOKEN TF_VAR_cloud_id TF_VAR_folder_id YC_MESSAGE_QUEUE_ACCESS_KEY YC_MESSAGE_QUEUE_SECRET_KEY YMQ_SECRET_ID
+```

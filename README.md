@@ -1,6 +1,21 @@
-# TaskFlow · часть 4 · Terraform, VPC, IAM и Lockbox
+# TaskFlow · трекер задач в Yandex Cloud
 
-Базовая инфраструктура находится в [terraform/](terraform/). В [руководстве по развёртыванию](docs/infrastructure.md) описаны проверка без облачных учётных данных, настройка YC CLI, реальный план, правила доступа, защита состояния и удаление. Для локального запуска приложения Terraform не требуется.
+Для Yandex Cloud откройте [пошаговое развёртывание](docs/infrastructure.md). Один [корневой модуль](terraform/) управляет сетью, IAM, Lockbox, Cloud Registry, Object Storage, Managed PostgreSQL, очередями, функцией, группой ВМ и ALB. Для локального запуска Terraform не требуется.
+
+```mermaid
+flowchart TD
+  Browser[Браузер] -->|HTTP| ALB[Application Load Balancer]
+  Browser -->|HTTPS| Assets[Публичный бакет статики]
+  ALB -->|8080| IG[Две приватные ВМ с Flask и worker]
+  IG -->|TLS 6432| DB[(PostgreSQL и outbox)]
+  IG --> NAT[NAT Gateway]
+  NAT --> Secrets[Lockbox и Cloud Registry]
+  NAT --> Queue[Message Queue]
+  Queue -->|Триггер| Writer[Cloud Function]
+  Queue -->|После повторных ошибок| DLQ[Очередь недоставленных сообщений]
+  Writer -->|Запись JSON| History[Приватный бакет истории]
+  NAT -->|Чтение JSON| History
+```
 
 Python 3.12, Flask 3.1.3, Gunicorn 23.0.0, SQLAlchemy 2.0.45, Psycopg 3.2.13, Alembic 1.17.2, PostgreSQL 16. Нужны Python 3.12, Docker с Compose v2 с поддержкой --wait и доступ к Docker Hub и PyPI. Команды выполняются в каталоге с docker-compose.yml.
 
@@ -104,4 +119,4 @@ python3 -m zipfile -l history-writer.zip
 
 В корне ZIP находятся index.py и requirements.txt. Точка входа — index.handler, зависимость — boto3 1.35.99. Для облака не задавайте TASKFLOW_EMULATOR. Передайте API и функции HISTORY_BUCKET, процессу отправки QUEUE_URL, API и отправителю DATABASE_URL. Для каждого процесса нужны соответствующие права и отдельные AWS_ACCESS_KEY_ID и AWS_SECRET_ACCESS_KEY из Lockbox. Не сохраняйте реальные ключи в Compose, Git или образах. Регион ru-central1, адреса [YMQ](https://yandex.cloud/ru/docs/message-queue/instruments/) и [Object Storage](https://yandex.cloud/ru/docs/storage/tools/boto) заданы в history_writer/index.py.
 
-Облачные ресурсы, привязка секретов, триггер, очередь недоставленных сообщений и мониторинг ещё не развёрнуты. Локальный тест не подтверждает работу сервисов Yandex Cloud.
+Настройки облака находятся в Terraform. Для проверки на реальных сервисах нужны отдельный каталог и оплачиваемое развёртывание. Мониторинг и уведомления пока не включены. В проекте нет аутентификации пользователей, поэтому даже в приватном бакете храните только учебные данные. API истории доступен через публичный HTTP.
