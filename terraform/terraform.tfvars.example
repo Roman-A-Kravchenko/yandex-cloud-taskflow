@@ -1,0 +1,4 @@
+# Replace both IDs or set TF_VAR_cloud_id and TF_VAR_folder_id instead of copying this file.
+cloud_id  = "your-cloud-id"
+folder_id = "your-folder-id"
+prefix    = "taskflow"

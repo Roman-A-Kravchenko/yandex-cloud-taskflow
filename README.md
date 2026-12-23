@@ -1,4 +1,6 @@
-# TaskFlow · часть 3 · асинхронная история задач
+# TaskFlow · часть 4 · Terraform, VPC, IAM и Lockbox
+
+Базовая инфраструктура находится в [terraform/](terraform/). В [руководстве по развёртыванию](docs/infrastructure.md) описаны проверка без облачных учётных данных, настройка YC CLI, реальный план, правила доступа, защита состояния и удаление. Для локального запуска приложения Terraform не требуется.
 
 Python 3.12, Flask 3.1.3, Gunicorn 23.0.0, SQLAlchemy 2.0.45, Psycopg 3.2.13, Alembic 1.17.2, PostgreSQL 16. Нужны Python 3.12, Docker с Compose v2 с поддержкой --wait и доступ к Docker Hub и PyPI. Команды выполняются в каталоге с docker-compose.yml.
 
