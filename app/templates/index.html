@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мои задачи · TaskFlow</title>
+<link rel="icon" href="{{ assets }}/logo.svg">
+<link rel="stylesheet" href="{{ assets }}/style.css">
+<script defer src="{{ assets }}/app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar"><strong><img src="{{ assets }}/logo.svg" width="36" height="36" alt="">TaskFlow</strong><time id="today"></time></div></header>
+<main class="wrap">
+<div class="bar heading"><h1>Мои задачи</h1><button id="add" class="primary"><span aria-hidden="true">＋</span> Новая задача</button></div>
+<section aria-label="Статистика и фильтры" id="filters">
+<button data-filter="" aria-pressed="true">Все задачи<b>—</b></button>
+<button data-filter="new" aria-pressed="false">Новые<b>—</b></button>
+<button data-filter="in_progress" aria-pressed="false">В работе<b>—</b></button>
+<button data-filter="done" aria-pressed="false">Выполнены<b>—</b></button>
+</section>
+<div class="bar tools"><label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="query" placeholder="Поиск по названию" aria-label="Поиск по названию"></label>
+<button id="reload">Обновить</button></div>
+<p id="notice" role="status"></p>
+<section id="rows" aria-label="Задачи"></section>
+<div class="bar pages"><span id="count"></span><div><button id="prev">Назад</button> <button id="next">Далее</button></div></div>
+</main>
+<dialog id="editor" aria-labelledby="caption">
+<form id="taskform">
+<h2 id="caption">Новая задача</h2>
+<label>Название<input name="title" maxlength="200" required autofocus></label>
+<label>Описание<textarea rows="4" name="description" maxlength="5000"></textarea></label>
+<label>Статус<select name="status"><option value="new">Новая</option><option value="in_progress">В работе</option><option value="done">Выполнена</option></select></label>
+<label>Срок выполнения<input type="date" name="due_date" min="0001-01-01" max="9999-12-31"></label>
+<small id="dates"></small>
+<p role="alert"></p>
+<footer><button type="button" class="cancel">Отмена</button><button class="primary">Сохранить</button></footer>
+</form>
+</dialog>
+<dialog id="remove" aria-labelledby="removeTitle"><form id="deleteform">
+<h2 id="removeTitle">Удалить задачу?</h2><p id="subject"></p><p role="alert"></p>
+<footer><button type="button" class="cancel">Отмена</button><button class="danger">Удалить</button></footer>
+</form></dialog>
+<template id="row"><article>
+<div class="body"><h3></h3><p></p><time></time></div>
+<select aria-label="Статус"></select>
+<div class="actions"><button class="edit">Изменить</button><button class="trash" aria-label="Удалить" title="Удалить"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button></div>
+</article></template>
+</body></html>
