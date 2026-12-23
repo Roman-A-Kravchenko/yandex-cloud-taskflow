@@ -17,7 +17,7 @@ export TF_CLI_CONFIG_FILE="$PWD/terraform/mirror.tfrc"
 bash scripts/validate_infra.sh
 ```
 
-После первого успешного init проверьте и сохраните в Git сгенерированный terraform/.terraform.lock.hcl. Никогда не добавляйте вместо него каталог .terraform. При работе на Mac с ARM и Linux для дополнения контрольных сумм через зеркало используйте команду из каталога terraform.
+В Git включён terraform/.terraform.lock.hcl с контрольными суммами для Linux x86-64, Mac ARM64 и Windows x86-64. Каталог .terraform не добавляйте. Если при обновлении провайдера нужно дополнить контрольные суммы через зеркало, используйте команду из каталога terraform.
 
 ```bash
 terraform providers lock -net-mirror=https://terraform-mirror.yandexcloud.net/ -platform=linux_amd64 -platform=darwin_arm64 -platform=windows_amd64 yandex-cloud/yandex
