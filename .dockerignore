@@ -15,6 +15,7 @@
 !requirements.txt
 !wsgi.py
 !worker.py
+!container_start.py
 !history_writer/
 !history_writer/*.py
 !tests/

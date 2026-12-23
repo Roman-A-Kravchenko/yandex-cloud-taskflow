@@ -1,0 +1,41 @@
+#cloud-config
+write_files:
+  - path: /etc/taskflow.json
+    permissions: '0600'
+    encoding: b64
+    content: ${config}
+  - path: /usr/local/bin/taskflow-launch
+    permissions: '0700'
+    encoding: b64
+    content: ${launcher}
+  - path: /etc/systemd/system/taskflow-setup.service
+    permissions: '0644'
+    content: |
+      [Unit]
+      Wants=network-online.target
+      After=network-online.target
+      StartLimitIntervalSec=0
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/local/bin/taskflow-launch setup
+      ExecStartPost=/usr/bin/systemctl --no-block start taskflow@api taskflow@worker
+      Restart=on-failure
+      RestartSec=20
+      [Install]
+      WantedBy=multi-user.target
+  - path: /etc/systemd/system/taskflow@.service
+    permissions: '0644'
+    content: |
+      [Unit]
+      After=docker.service taskflow-setup.service
+      Requires=docker.service
+      StartLimitIntervalSec=0
+      [Service]
+      ExecStart=/usr/local/bin/taskflow-launch %i
+      ExecStop=-/usr/bin/docker stop taskflow-%i
+      Restart=always
+      RestartSec=10
+runcmd:
+  - [systemctl, daemon-reload]
+  - [systemctl, enable, --now, --no-block, taskflow-setup.service]

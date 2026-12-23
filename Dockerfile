@@ -10,7 +10,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home taskflow
 COPY app/ app/
 COPY history_writer/ history_writer/
-COPY worker.py ./
+COPY worker.py container_start.py ./
 COPY static/ static/
 COPY migrations/ migrations/
 COPY tests/ tests/

@@ -1,12 +1,18 @@
 mock_provider "yandex" {}
 
 variables {
-  cloud_id  = "aaaaaaaaaaaaaaaaaaaa"
-  folder_id = "bbbbbbbbbbbbbbbbbbbb"
+  cloud_id     = "aaaaaaaaaaaaaaaaaaaa"
+  folder_id    = "bbbbbbbbbbbbbbbbbbbb"
+  image_digest = "bootstrap"
 }
 
 run "topology" {
   command = apply
+
+  assert {
+    condition     = length(yandex_compute_instance_group.app) == 0 && length(yandex_mdb_postgresql_cluster.db) == 0 && length(yandex_storage_object.asset) == 3
+    error_message = "Bootstrap should prepare artifacts but never start compute or database resources."
+  }
 
   assert {
     condition = (
@@ -54,4 +60,34 @@ run "invalid_name" {
     prefix = "Bad_Name"
   }
   expect_failures = [var.prefix]
+}
+
+run "release" {
+  command = apply
+
+  variables {
+    image_digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    db_password  = "only-used-by-the-mock"
+  }
+
+  assert {
+    condition = (
+      one(one(yandex_compute_instance_group.app[0].scale_policy).fixed_scale).size == 2 &&
+      length(one(yandex_compute_instance_group.app[0].allocation_policy).zones) == 2 &&
+      !one(one(yandex_compute_instance_group.app[0].instance_template).network_interface).nat &&
+      !one(yandex_mdb_postgresql_cluster.db[0].host).assign_public_ip &&
+      length(one(yandex_alb_load_balancer.public[0].allocation_policy).location) == 2
+    )
+    error_message = "Check VM count, public IP settings and ALB zones."
+  }
+  assert {
+    condition = (
+      one(yandex_storage_bucket.this["static"].anonymous_access_flags).read &&
+      !one(yandex_storage_bucket.this["history"].anonymous_access_flags).read &&
+      one(yandex_function_trigger.events[0].message_queue).queue_id == yandex_message_queue.events[0].arn &&
+      one(yandex_function_trigger.events[0].function).id == yandex_function.writer[0].id &&
+      !strcontains(one(yandex_compute_instance_group.app[0].instance_template).metadata["user-data"], "only-used-by-the-mock")
+    )
+    error_message = "Check queue wiring, secret handling and bucket visibility."
+  }
 }

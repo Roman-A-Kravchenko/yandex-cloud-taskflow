@@ -49,6 +49,8 @@ def main():
     delay = 1
     while True:
         try:
+            if not local and not url.startswith("https://"):
+                url = queue.get_queue_url(QueueName=os.environ["QUEUE_NAME"])["QueueUrl"]
             if local and not url:
                 url = bootstrap_local(sessions, queue)
             sent = send_one(sessions, queue, url)
