@@ -1,5 +1,34 @@
 # TaskFlow · трекер задач в Yandex Cloud
 
+## Передача проекта и защита
+
+Для нового стенда достаточно клона и собственных доступов к Yandex Cloud. Не запрашивайте чужие ключи, файлы состояния или .env. Облачный запуск платный. До первого развёртывания проверены локальный сценарий и Terraform с имитацией провайдера. Работу сервисов в конкретном каталоге и доставку письма нужно подтвердить отдельно.
+
+```bash
+git clone https://github.com/Roman-A-Kravchenko/yandex-cloud-taskflow.git
+cd yandex-cloud-taskflow
+git rev-parse HEAD
+```
+
+1. Оцените [бюджет и порядок проверки](docs/handoff.md). Для знакомства без облака перейдите к разделу «Запуск».
+2. Для облака пройдите [подготовку, публикацию и запуск](docs/infrastructure.md) по порядку. Локальный Compose для этого не нужен.
+3. Подключите [уведомления Monium](docs/monitoring.md), выполните [восемь проверок](docs/handoff.md) и удалите учебный стенд по инструкции.
+
+### Карта репозитория
+
+| Путь | Содержимое |
+|---|---|
+| app/, static/ | Flask, шаблон страницы, CSS, JS и SVG |
+| migrations/, alembic.ini | Схема PostgreSQL |
+| container_start.py, wsgi.py, worker.py | Запуск, HTTP и отправка событий |
+| history_writer/, monitoring/ | Обработка очереди и проверка доступности |
+| Dockerfile, docker-compose.yml | Сборка и локальный стенд |
+| terraform/ | Единый корень, templates/ для ВМ и tests/ для проверок |
+| scripts/, tests/, .github/workflows/ | Развёртывание, проверки и CI |
+| docs/ | Инструкции оператора и демонстрация |
+
+Полный список файлов текущей версии выводит `git ls-files`.
+
 Для Yandex Cloud откройте [пошаговое развёртывание](docs/infrastructure.md). Один [корневой модуль](terraform/) управляет сетью, IAM, Lockbox, Cloud Registry, Object Storage, Managed PostgreSQL, очередями, функцией, группой ВМ и ALB. Для локального запуска Terraform не требуется.
 
 ```mermaid

@@ -8,7 +8,7 @@
 bash scripts/validate_infra.sh
 ```
 
-Сценарий проверяет форматирование, устанавливает провайдер, выполняет validate и три теста. В тестах topology и release команда apply работает только с mock_provider и временным состоянием. Тест invalid_name должен отклонить недопустимое имя. Для init нужен интернет. Если Terraform Registry недоступен, включите [зеркало Yandex Cloud](https://yandex.cloud/ru/docs/terraform/quickstart) только для текущего терминала и повторите проверку.
+Сценарий проверяет форматирование, устанавливает провайдер, выполняет validate и четыре теста. Тест alert_drill проверяет включение маршрута для демонстрации 503. В тестах topology и release команда apply работает только с mock_provider и временным состоянием. Тест invalid_name должен отклонить недопустимое имя. Для init нужен интернет. Если Terraform Registry недоступен, включите [зеркало Yandex Cloud](https://yandex.cloud/ru/docs/terraform/quickstart) только для текущего терминала и повторите проверку.
 
 ```bash
 export TF_CLI_CONFIG_FILE="$PWD/terraform/mirror.tfrc"
@@ -85,7 +85,7 @@ terraform -chdir=terraform output -raw application_url
 
 ## Мониторинг
 
-После полного apply откройте [инструкцию по Monium](monitoring.md). Аккаунт probe читает состояния ALB с ролью alb.viewer. Роль monium.metrics.writer выдана probe и backend в отдельном каталоге для записи пользовательских метрик. Таймер вызывает функцию от имени trigger. Скрипт упаковки дополнительно создаёт probe.zip. Показатели памяти и диска передаёт системный таймер на ВМ. Включение сбора на ранее созданных ВМ изменит их шаблон и может запустить замену экземпляров. Проверьте план и квоты.
+После полного apply откройте [инструкцию по Monium](monitoring.md). Аккаунт probe читает состояния ALB с ролью alb.viewer. Роль monium.metrics.writer выдана probe и backend в каталоге проекта для записи пользовательских метрик. Таймер вызывает функцию от имени trigger. Скрипт упаковки дополнительно создаёт probe.zip. Показатели памяти и диска передаёт системный таймер на ВМ. Включение сбора на ранее созданных ВМ изменит их шаблон и может запустить замену экземпляров. Проверьте план и квоты.
 
 ## Проверка после запуска
 
@@ -105,10 +105,11 @@ bash scripts/deploy.sh plan
 | Аккаунт | Назначение |
 |---|---|
 | ig | compute.editor и alb.editor в каталоге, iam.serviceAccounts.user на backend |
-| backend | Чтение образов своего реестра, секретов базы, reader и publisher |
+| probe | alb.viewer и monium.metrics.writer в каталоге проекта |
+| backend | monium.metrics.writer, чтение образов своего реестра, секретов базы, reader и publisher |
 | reader | storage.viewer на приватном бакете |
 | publisher | ymq.writer в каталоге |
-| trigger | ymq.reader и functions.functionInvoker для функции |
+| trigger | ymq.reader и functions.functionInvoker для обеих функций |
 | function | storage.uploader на бакете истории и доступ к собственному секрету |
 
 Lockbox генерирует пароль БД и принимает ключи через [output_to_lockbox](https://github.com/yandex-cloud/terraform-provider-yandex/blob/v0.270.0/docs/resources/iam_service_account_static_access_key.md). В cloud-init находятся ID секретов и параметры подключения. На хосте файлы API и worker хранятся отдельно в закрытом каталоге /run/taskflow и монтируются только для чтения. Контейнеры разделяют одну ВМ и её сервисный аккаунт. Для ротации пароля согласуйте новую версию секрета с увеличением password_wo_version и перезапуском процессов. Простая замена секрета не меняет пароль в БД.
